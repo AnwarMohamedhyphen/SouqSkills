@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>سوق المهارات | المنصة الشاملة</title>
+
+<!-- خط عربي -->
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-auth-compat.js"></script>
+
+<!-- خريطة Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+:root { --p: #2563eb; --s: #10b981; --bg: #f3f4f6; --card: #ffffff; --g: #f59e0b; }
+body { font-family: 'Cairo', sans-serif; background: var(--bg); margin: 0; padding-bottom: 90px; }
+header { background: linear-gradient(135deg, var(--p), #1e40af); color: white; padding: 20px; text-align: center; border-radius: 0 0 25px 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+.page { display: none; padding: 15px; animation: slideUp 0.4s ease-out; }
+.active { display: block; }
+@keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+.card { background: var(--card); border-radius: 18px; padding: 15px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); border: 1px solid #e5e7eb; }
+.media-link { background: #eff6ff; color: var(--p); padding: 5px 10px; border-radius: 8px; font-size: 0.8rem; text-decoration: none; display: inline-block; margin-top: 10px; }
+.academy-item { border-right: 4px solid var(--s); }
+.tag { font-size: 0.7rem; padding: 2px 8px; border-radius: 5px; background: #eee; margin-left: 5px; }
+input, textarea, select { width: 100%; padding: 12px; margin: 8px 0; border: 1.5px solid #d1d5db; border-radius: 10px; font-family: 'Cairo'; box-sizing: border-box; }
+.btn { background: var(--p); color: white; border: none; padding: 12px; border-radius: 10px; width: 100%; font-weight: bold; cursor: pointer; }
+nav { position: fixed; bottom: 0; width: 100%; background: white; display: flex; justify-content: space-around; padding: 12px 0; border-top: 1px solid #e5e7eb; }
+.nav-item { color: #6b7280; font-size: 0.7rem; text-align: center; cursor: pointer; }
+.active-nav { color: var(--p); font-weight: bold; }
+#chatBox { height: 200px; overflow-y: auto; background: #f3f4f6; border-radius: 10px; padding: 10px; margin-bottom: 6px; }
+.msg { font-size: 14px; margin-bottom: 6px; }
+.name { color: var(--p); font-weight: bold; }
+.star { font-size: 26px; cursor: pointer; color: gray; }
+.star.active { color: gold; }
+#map { height: 220px; border-radius: 12px; margin-top:10px; }
+</style>
+</head>
+<body>
+
+<header>
+<h2 style="margin:0">سوق المهارات 🚀</h2>
+<p style="margin:5px 0 0; font-size:0.8rem">تعلم، اعمل، وتطور</p>
+</header>
+
+<div id="loginPage" class="page active">
+  <div class="card">
+    <h3>تسجيل / دخول</h3>
+    <input id="username" placeholder="اسم المستخدم">
+    <input id="email" type="email" placeholder="البريد الإلكتروني">
+    <input id="password" type="password" placeholder="كلمة المرور">
+    <button onclick="login()">دخول / تسجيل</button>
+  </div>
+</div>
+
+<div id="home" class="page">
+  <h3>المبدعون الجدد 👇</h3>
+  <div id="skillsList"></div>
+</div>
+
+<div id="academy" class="page">
+  <div style="display:flex; justify-content:space-between; align-items:center">
+      <h3>الدورات التدريبية 🎓</h3>
+      <button class="btn" style="width:auto; padding:5px 15px; font-size:0.8rem" onclick="tab('addCourse')">+ أضف دورة</button>
+  </div>
+  <div id="coursesList"></div>
+</div>
+
+<div id="addSkill" class="page">
+  <h3>انشر ملفك المهني 🛠️</h3>
+  <input type="text" id="s_name" placeholder="اسمك">
+  <input type="text" id="s_phone" placeholder="رقم الواتساب">
+  <input type="text" id="s_title" placeholder="مهارتك الأساسية">
+  <input type="text" id="s_work_url" placeholder="رابط صورة أو فيديو لعملك (اختياري)">
+  <textarea id="s_bio" placeholder="نبذة عنك وعن خبرتك..."></textarea>
+  <button class="btn" onclick="uploadSkill()">نشر الآن</button>
+</div>
+
+<div id="addCourse" class="page">
+  <h3>شارك المعرفة 🎓</h3>
+  <input type="text" id="c_title" placeholder="عنوان الدورة">
+  <input type="text" id="c_url" placeholder="رابط الفيديو (TikTok, YouTube, FB)">
+  <select id="c_cat">
+      <option value="تقنية">تقنية</option>
+      <option value="حرفية">حرفية</option>
+      <option value="تسويق">تسويق</option>
+  </select>
+  <button class="btn" style="background:var(--s)" onclick="uploadCourse()">نشر الدورة</button>
+</div>
+
+<div id="chatPage" class="page">
+  <h3>الدردشة العامة 💬</h3>
+  <div id="chatBox"></div>
+  <input id="chatInput" placeholder="اكتب رسالة">
+  <button class="btn" onclick="sendMessage()">إرسال</button>
+</div>
+
+<div id="ratingPage" class="page">
+  <h3>قيم التطبيق ⭐</h3>
+  <div>
+    <span class="star" onclick="rate(1)">★</span>
+    <span class="star" onclick="rate(2)">★</span>
+    <span class="star" onclick="rate(3)">★</span>
+    <span class="star" onclick="rate(4)">★</span>
+    <span class="star" onclick="rate(5)">★</span>
+  </div>
+</div>
+
+<div id="mapPage" class="page">
+  <h3>موقعك 📍</h3>
+  <button class="btn" onclick="getLocation()">تحديد الموقع</button>
+  <div id="map"></div>
+</div>
+
+<nav>
+  <div class="nav-item active-nav" onclick="tab('home', this)">🏠<br>الرئيسية</div>
+  <div class="nav-item" onclick="tab('academy', this)">🎓<br>الأكاديمية</div>
+  <div class="nav-item" onclick="tab('addSkill', this)" style="background:var(--p); color:white; border-radius:50%; width:45px; height:45px; margin-top:-25px; line-height:45px; font-size:20px">+</div>
+  <div class="nav-item" onclick="tab('chatPage', this)">💬<br>الدردشة</div>
+  <div class="nav-item" onclick="tab('ratingPage', this)">⭐<br>تقييم</div>
+  <div class="nav-item" onclick="tab('mapPage', this)">📍<br>الموقع</div>
+</nav>
+
+<script>
+const config = {
+    apiKey: "AIzaSyB1E-y7QnOv-TjJ8nxqbbPHw8KP1tTwW_c",
+    authDomain: "souqskills.firebaseapp.com",
+    projectId: "souqskills",
+    storageBucket: "souqskills.firebasestorage.app",
+    messagingSenderId: "273407482863",
+    appId: "1:273407482863:web:99bfab1eecd744895c341a"
+};
+firebase.initializeApp(config);
+const db = firebase.firestore();
+const auth = firebase.auth();
+
+let currentUser = "";
+
+// تسجيل / دخول
+function login(){
+    const emailVal = document.getElementById('email').value;
+    const passVal = document.getElementById('password').value;
+    const nameVal = document.getElementById('username').value;
+    if(!nameVal){ alert("أدخل اسم المستخدم"); return; }
+    currentUser = nameVal;
+
+    auth.signInWithEmailAndPassword(emailVal, passVal)
+    .then(()=>{ alert("تم تسجيل الدخول"); tab('home'); })
+    .catch(()=>{ 
+        auth.createUserWithEmailAndPassword(emailVal, passVal)
+        .then(()=>{ alert("تم إنشاء الحساب"); tab('home'); })
+        .catch(err=>alert(err.message));
+    });
+}
+
+// جلب المهارات والدورات
+function loadSkills(){
+    db.collection("skills").orderBy("time","desc").onSnapshot(snap=>{
+        const list=document.getElementById("skillsList");
+        list.innerHTML="<h3>المبدعون الجدد 👇</h3>";
+        snap.forEach(doc=>{
+            const s=doc.data();
+            list.innerHTML+=`
+            <div class="card">
+                <h4 style="color:var(--p)">${s.title}</h4>
+                <p>👤 ${s.name}</p>
+                <p>${s.bio}</p>
+                ${s.workUrl?`<a href="${s.workUrl}" class="media-link" target="_blank">🖼️ معرض الأعمال</a>`:""}
+                <a href="https://wa.me/${s.phone}" class="btn" style="background:var(--s)">تواصل واتساب</a>
+            </div>`;
+        });
+    });
+}
+
+function loadCourses(){
+    db.collection("courses").orderBy("time","desc").onSnapshot(snap=>{
+        const list=document.getElementById("coursesList");
+        list.innerHTML="";
+        snap.forEach(doc=>{
+            const c=doc.data();
+            list.innerHTML+=`
+            <div class="card academy-item">
+                <span class="tag">${c.cat}</span>
+                <h4>${c.title}</h4>
+                <a href="${c.url}" class="media-link" target="_blank">▶️ مشاهدة الفيديو</a>
+            </div>`;
+        });
+    });
+}
+
+function uploadSkill(){
+    const name=document.getElementById('s_name').value;
+    const phone=document.getElementById('s_phone').value;
+    const title=document.getElementById('s_title').value;
+    const bio=document.getElementById('s_bio').value;
+    const workUrl=document.getElementById('s_work_url').value;
+    if(!name||!title){ alert("أدخل الاسم والمهارة"); return; }
+    db.collection("skills").add({name,phone,title,bio,workUrl,time:Date.now()});
+    alert("تم النشر!"); tab('home');
+}
+
+function uploadCourse(){
+    const title=document.getElementById('c_title').value;
+    const url=document.getElementById('c_url').value;
+    const cat=document.getElementById('c_cat').value;
+    if(!title||!url){ alert("أدخل بيانات الدورة"); return; }
+    db.collection("courses").add({title,url,cat,time:Date.now()});
+    alert("تمت إضافة الدورة!"); tab('academy');
+}
+
+// دردشة
+function sendMessage(){
+    const txt=document.getElementById('chatInput').value;
+    if(!txt||!currentUser) return;
+    db.collection("chat").add({user:currentUser,text:txt,time:Date.now()});
+    document.getElementById('chatInput').value="";
+}
+
+db.collection("chat").orderBy("time","asc").onSnapshot(snap=>{
+    const box=document.getElementById('chatBox'); box.innerHTML="";
+    snap.forEach(doc=>{
+        const m=doc.data();
+        box.innerHTML+=`<div class="msg"><span class="name">${m.user}:</span> ${m.text}</div>`;
+    });
+});
+
+// تقييم
+function rate(n){
+    document.querySelectorAll(".star").forEach((s,i)=>s.classList.toggle("active",i<n));
+    db.collection("ratings").add({value:n,time:Date.now()});
+}
+
+// تحديد الموقع
+let map;
+function getLocation(){
+    navigator.geolocation.getCurrentPosition(pos=>{
+        const lat=pos.coords.latitude;
+        const lon=pos.coords.longitude;
+        if(!map){
+            map=L.map('map').setView([lat,lon],13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        }
+        L.marker([lat,lon]).addTo(map);
+    });
+}
+
+// التبديل بين الصفحات
+function tab(id,el){
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    if(el){
+        document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active-nav'));
+        el.classList.add('active-nav');
+    }
+}
+
+loadSkills();
+loadCourses();
+</script>
+</body>
+</html>
